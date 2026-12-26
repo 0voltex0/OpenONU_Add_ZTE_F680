@@ -255,9 +255,10 @@ jobs:
           cat << 'NOTES' > release_notes.md
           ### OpenONU ZTE ZX279133 / ZX279132 Firmware Build Summary
           - **Kernel**: **Linux 7.4 Final (`uname -r = 7.4.0`)** (`linux-7.4.tar.xz`, ported from `fxfall/ZWRT`; 3-segment `KERNELRELEASE=7.4.0` fixes `honk-core` / Aya eBPF `netkit` TCX & cgroup BPF link attachment on Linux 7.4 — resolves #22!)
-          - **Huawei OLT Compatibility in `zte-pon-tools` `r33` (Resolves #23)**:
-            - Added **Huawei Vendor ME 350 (`ONT Image Mode`)** and **ME 373 (`Extended ONT2 Ability`)** runtime-only singletons (excluded from MIB Upload & ME 287) with optional UCI overrides `huawei_ont_image_mode` / `huawei_ext_ont2_ability`, fixing `HWTC` `vendor_id` cloning failures (`result=4` -> `Deactivate`).
-            - Fixed **ME 332 `auto` mode** to prefer `HMAC-SHA-256` per ITU-T G.988 §9.13.11 whenever the OLT advertises bit 2 (`0x02`) on non-ZTEG OLTs even before `OLT-G` (class 131) is written, and fixed **Huawei MA5800T G.988 A.3.18 `ANI-G TEST`** (`payload[2] & 0x0f == 0x07`).
+          - **Huawei OLT Compatibility in `zte-pon-tools` `r34` (Resolves #23)**:
+            - Fixed **Huawei Vendor ME 350 (`ONT Image Mode`)** UCI wiring so `huawei_ont_image_mode` / `huawei_me350_attr7` populates **Attr 7 (`mask=0x0200`)** (and `huawei_ext_ont2_ability` / `huawei_me373_attr14` populates **ME 373 Attr 14 (`mask=0x0004`)**) per ITU-T G.988 MSB-first bit ordering, with support for both integer and `hex:<bytes>` multi-byte overrides plus decoded `Vendor ME` Get event logs.
+            - Added raw 16-byte `attr1=<32hex>` logging to **ME 332 Step 1** events alongside `auto` `HMAC-SHA-256` negotiation and **Huawei MA5800T G.988 A.3.18 `ANI-G TEST`** (`payload[2] & 0x0f == 0x07`).
+          - **Honk `r2` External UI Migration Hint (#25)**: `honk-core` full builds already embed both `doona 0.1.0-rc.10` editions (`ui: 'embedded'` / `'embedded-lite'`); `honk.init` now logs an actionable hint if a migrated `config.dae` points `native_api.ui` at a missing external path like `/usr/share/doona`.
           - **ZTE Wi-Fi & WOE 0-CPU Offload Fixes (`zte-wlan-caldata` `r6` + WLTBL `#576`)**:
             - Synced `zte-wlan-caldata` `r6` with `/lib/preinit/86_zte_wlan_caldata` pre-staging (eliminates 60 s firmware hotplug race) and truncated OEM JFFS2 caldata EEPROM recovery (`#633`).
             - Fixed WLTBL staid ZCAM `r45` `bss_idx` bit position (`[15:8]` instead of `[7:0]` colliding with `ul_plcr[6:0]`) and skipped allocating offload vports for unregistering APs (`#576`).

@@ -384,6 +384,10 @@ struct zte_uci_cfg {
 	char fttr_loid_passwd[16];
 	uint8_t huawei_ont_image_mode;
 	uint16_t huawei_ext_ont2_ability;
+	uint8_t huawei_me350_attr7_raw[25];
+	uint8_t huawei_me350_attr7_raw_len;
+	uint8_t huawei_me373_attr14_raw[25];
+	uint8_t huawei_me373_attr14_raw_len;
 };
 
 const char *zte_get_net_cfg_path(void);

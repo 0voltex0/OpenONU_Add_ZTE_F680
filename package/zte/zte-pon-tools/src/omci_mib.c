@@ -1237,19 +1237,27 @@ static bool me332_run_step1(struct zte_pond_ctx *ctx, struct zte_omci_me *esc)
 	put_be32(avc_len_be, (uint32_t)res_len);
 	mib_queue_avc(ctx, 332, 0, attr_bit(6), avc_len_be, 4U);
 	mib_queue_avc(ctx, 332, 0, attr_bit(9), &state_val, 1U);
-	if (ctx->esc_active_crypto == ZTE_ESC_CRYPTO_HMAC_SHA256)
-		zte_pond_log_event(ctx, "me332",
-				   "Step1 challenge response ready(ITU-HMAC) (cap=0x%02x, %u row(s), olt=%s)",
-				   (unsigned int)cap,
-				   (unsigned int)n,
-				   ctx->olt_vendor_id[0] ? ctx->olt_vendor_id : "unknown");
-	else
-		zte_pond_log_event(ctx, "me332",
-				   "Step 1 challenge response ready (cap=0x%02x, %u row(s), mode=%s, olt=%s)",
-				   (unsigned int)cap,
-				   (unsigned int)n,
-				   ctx->esc_active_mode == ZTE_ENH_ROW_ITU16 ? "itu16" : "zte17",
-				   ctx->olt_vendor_id[0] ? ctx->olt_vendor_id : "unknown");
+	{
+		char attr1_hex[33];
+		size_t hi;
+
+		for (hi = 0; hi < 16U; hi++)
+			snprintf(&attr1_hex[hi * 2U], 3U, "%02x",
+				 (unsigned int)esc->attrs[1].val[hi]);
+		if (ctx->esc_active_crypto == ZTE_ESC_CRYPTO_HMAC_SHA256)
+			zte_pond_log_event(ctx, "me332",
+					   "Step1 ready(ITU-HMAC) cap=0x%02x attr1=%s rows=%u olt=%s",
+					   (unsigned int)cap, attr1_hex,
+					   (unsigned int)n,
+					   ctx->olt_vendor_id[0] ? ctx->olt_vendor_id : "unknown");
+		else
+			zte_pond_log_event(ctx, "me332",
+					   "Step1 ready cap=0x%02x attr1=%s rows=%u mode=%s olt=%s",
+					   (unsigned int)cap, attr1_hex,
+					   (unsigned int)n,
+					   ctx->esc_active_mode == ZTE_ENH_ROW_ITU16 ? "itu16" : "zte17",
+					   ctx->olt_vendor_id[0] ? ctx->olt_vendor_id : "unknown");
+	}
 	return true;
 }
 
@@ -1411,6 +1419,46 @@ static inline bool omci_enh_sec_active(const struct zte_pond_ctx *ctx)
 {
 	return ctx && ctx->cfg.enh_sec_enable &&
 	       ctx->cfg.pon_mode != ZTE_PON_MODE_GPON;
+}
+
+static void apply_huawei_vendor_attrs(struct zte_pond_ctx *ctx)
+{
+	struct zte_omci_me *e;
+
+	/*
+	 * ITU-T G.988 §11.2.1 attribute mask is MSB-first (bit 15 = Attr 1):
+	 *   - ME 350 mask 0x0200 (0x8000 >> 6)  -> Attr 7  (1B default, or raw hex)
+	 *   - ME 373 mask 0x0004 (0x8000 >> 13) -> Attr 14 (2B default, or raw hex)
+	 */
+	e = mib_find(ctx, 350, 0U);
+	if (e) {
+		if (ctx->cfg.huawei_me350_attr7_raw_len > 0U &&
+		    ctx->cfg.huawei_me350_attr7_raw_len <= sizeof(e->attrs[7].val)) {
+			e->attrs[7].len = ctx->cfg.huawei_me350_attr7_raw_len;
+			memset(e->attrs[7].val, 0, sizeof(e->attrs[7].val));
+			memcpy(e->attrs[7].val, ctx->cfg.huawei_me350_attr7_raw,
+			       ctx->cfg.huawei_me350_attr7_raw_len);
+		} else {
+			e->attrs[7].len = 1U;
+			memset(e->attrs[7].val, 0, sizeof(e->attrs[7].val));
+			set_u8(e, 7, ctx->cfg.huawei_ont_image_mode);
+		}
+	}
+
+	e = mib_find(ctx, 373, 0U);
+	if (e) {
+		if (ctx->cfg.huawei_me373_attr14_raw_len > 0U &&
+		    ctx->cfg.huawei_me373_attr14_raw_len <= sizeof(e->attrs[14].val)) {
+			e->attrs[14].len = ctx->cfg.huawei_me373_attr14_raw_len;
+			memset(e->attrs[14].val, 0, sizeof(e->attrs[14].val));
+			memcpy(e->attrs[14].val, ctx->cfg.huawei_me373_attr14_raw,
+			       ctx->cfg.huawei_me373_attr14_raw_len);
+		} else {
+			e->attrs[14].len = 2U;
+			memset(e->attrs[14].val, 0, sizeof(e->attrs[14].val));
+			set_u16(e, 14, ctx->cfg.huawei_ext_ont2_ability);
+		}
+	}
 }
 
 void zte_omci_mib_reset(struct zte_pond_ctx *ctx)
@@ -1617,13 +1665,9 @@ void zte_omci_mib_reset(struct zte_pond_ctx *ctx)
 	}
 
 	/* ME 350 & ME 373: Huawei vendor singletons (runtime-only, omitted from MIB Upload) */
-	e = mib_instantiate(ctx, find_me_spec(350), 0U, false);
-	if (e)
-		set_u8(e, 2, ctx->cfg.huawei_ont_image_mode);
-
-	e = mib_instantiate(ctx, find_me_spec(373), 0U, false);
-	if (e)
-		set_u16(e, 14, ctx->cfg.huawei_ext_ont2_ability);
+	(void)mib_instantiate(ctx, find_me_spec(350), 0U, false);
+	(void)mib_instantiate(ctx, find_me_spec(373), 0U, false);
+	apply_huawei_vendor_attrs(ctx);
 
 	/* ME 65529 & ME 65530: CTC Extended ONU Info & LOID Auth */
 	e = mib_instantiate(ctx, find_me_spec(65529), 0U, false);
@@ -1684,12 +1728,7 @@ void zte_omci_refresh_identity(struct zte_pond_ctx *ctx)
 		set_ascii(e, 5, ctx->cfg.vendor_id);
 	}
 
-	e = mib_find(ctx, 350, 0U);
-	if (e)
-		set_u8(e, 2, ctx->cfg.huawei_ont_image_mode);
-	e = mib_find(ctx, 373, 0U);
-	if (e)
-		set_u16(e, 14, ctx->cfg.huawei_ext_ont2_ability);
+	apply_huawei_vendor_attrs(ctx);
 
 	e = mib_find(ctx, 65529, 0U);
 	if (e)
@@ -2729,6 +2768,22 @@ int zte_omci_handle_pdu(struct zte_pond_ctx *ctx, const uint8_t *rx,
 		ctx->last_tx = (struct zte_pond_last_tx){
 			true, tci, class_id, entity_id, action, res
 		};
+		if (class_id == 350U || class_id == 373U) {
+			char vhex[33];
+			size_t show = vlen < 16U ? vlen : 16U;
+			size_t vi;
+
+			vhex[0] = '\0';
+			for (vi = 0; vi < show; vi++)
+				snprintf(&vhex[vi * 2U], 3U, "%02x",
+					 (unsigned int)body[3U + vi]);
+			zte_pond_log_event(ctx, "omci",
+					   "Vendor ME %u:%u Get req=0x%04x -> res=%u ret=0x%04x len=%zu val=%s",
+					   (unsigned int)class_id, (unsigned int)entity_id,
+					   (unsigned int)req_mask, (unsigned int)res,
+					   (unsigned int)ret_mask, vlen,
+					   vhex[0] ? vhex : "-");
+		}
 
 		if (dev_id == 0x0bU) {
 			/*
