@@ -88,6 +88,7 @@ struct me_spec {
 #define A_RO_DEF1(i, b0)	{ (i), 1,   false, false, true,  CREATE_NONE, 0, {(b0),0,0,0}, 1 }
 #define A_RW_DEF1(i, b0)	{ (i), 1,   true,  false, true,  CREATE_NONE, 0, {(b0),0,0,0}, 1 }
 #define A_RO_RT(i, l)		{ (i), (l), false, false, false, CREATE_NONE, 0, {0}, 0 }
+#define A_RW_RT(i, l)		{ (i), (l), true,  false, false, CREATE_NONE, 0, {0}, 0 }
 #define A_TBL_RO(i, rlen)	{ (i), (rlen), false, true, false, CREATE_NONE, 0, {0}, 0 }
 #define A_TBL_RW(i, rlen)	{ (i), (rlen), true,  true, false, CREATE_NONE, 0, {0}, 0 }
 #define A_END			{ 0, 0, false, false, false, CREATE_NONE, 0, {0}, 0 }
@@ -272,8 +273,20 @@ static const struct me_spec g_me_specs[] = {
 	{ 346, ORIGIN_OLT, ACTS_PM,
 	  { A_RO(1,1), A_RW_REQ(2,2,0), A_RO_RT(3,4), A_RO_RT(4,4),
 	    A_RO_RT(5,4), A_RO_RT(6,4), A_RO_RT(7,4), A_END } },
+	/* ME 350: Huawei ONT Image Mode (runtime-only singleton 0, excluded from MIB Upload) */
+	{ 350, ORIGIN_ONU, ACTS_ONU_RW,
+	  { A_RW_RT(1,1), A_RO_RT(2,1), A_RW_RT(3,1), A_RW_RT(4,1),
+	    A_RO_RT(5,2), A_RW_RT(6,4), A_RO_RT(7,1), A_RW_RT(8,4),
+	    A_RW_RT(9,4), A_RO_RT(10,2), A_RO_RT(11,2), A_RO_RT(12,1),
+	    A_RO_RT(13,2), A_RO_RT(14,4), A_RW_RT(15,6), A_RO_RT(16,1), A_END } },
 	{ 351, ORIGIN_OLT, ACTS_PM,
 	  { A_RO(1,1), A_RW_REQ(2,2,0), A_END } },
+	/* ME 373: Huawei Extended ONT2 Ability (runtime-only singleton 0, excluded from MIB Upload) */
+	{ 373, ORIGIN_ONU, ACTS_GET,
+	  { A_RO_RT(1,2), A_RO_RT(2,2), A_RO_RT(3,2), A_RO_RT(4,2),
+	    A_RO_RT(5,2), A_RO_RT(6,2), A_RO_RT(7,2), A_RO_RT(8,2),
+	    A_RO_RT(9,2), A_RO_RT(10,4), A_RO_RT(11,4), A_RO_RT(12,2),
+	    A_RO_RT(13,2), A_RO_RT(14,2), A_RO_RT(15,2), A_RO_RT(16,2), A_END } },
 	{ 426, ORIGIN_OLT, ACTS_PM,
 	  { A_RO(1,1), A_RW_REQ(2,16,0), A_RO_RT(3,8), A_RO_RT(4,8), A_RO_RT(5,8),
 	    A_RO_RT(6,8), A_RO_RT(7,8), A_RO_RT(8,8), A_RO_RT(9,8), A_RO_RT(10,8),
@@ -1116,21 +1129,26 @@ static void me332_resolve_mode_and_crypto(const struct zte_pond_ctx *ctx,
 	}
 
 	/*
-	 * AUTO negotiation:
-	 *  - Huawei MA5800 (HWTC) advertising HMAC-SHA-256 (0x02), or any OLT
-	 *    advertising HMAC-SHA-256 without AES-CMAC-128 -> ITU-HMAC-SHA256
-	 *  - ZTE OLT (ZTEG) -> 17B row prefix + AES-CMAC-128
-	 *  - Standard ITU-T OLT -> 16B row + AES-CMAC-128
+	 * AUTO negotiation (ITU-T G.988 §9.13.11 strongest mutual algorithm):
+	 *  - ZTE OLT (ZTEG) -> 17B row prefix + AES-CMAC-128 (unless HMAC-only)
+	 *  - Any non-ZTEG OLT advertising HMAC-SHA-256 (0x02), including Huawei
+	 *    MA5800 which triggers ME 332 Step 1 before setting OLT-G (class 131)
+	 *    so olt_vendor_id is still empty -> ITU-HMAC-SHA256
+	 *  - Standard ITU-T OLT advertising AES-CMAC-128 only -> 16B row + AES-CMAC-128
 	 */
-	if ((cap & 0x02U) != 0U &&
-	    ((cap & 0x01U) == 0U || strncasecmp(ctx->olt_vendor_id, "HWTC", 4) == 0)) {
-		*out_mode = ZTE_ENH_ROW_ITU_HMAC_SHA256;
-		*out_crypto = ZTE_ESC_CRYPTO_HMAC_SHA256;
-		return;
-	}
 	if (strncasecmp(ctx->olt_vendor_id, "ZTEG", 4) == 0) {
+		if ((cap & 0x02U) != 0U && (cap & 0x01U) == 0U) {
+			*out_mode = ZTE_ENH_ROW_ITU_HMAC_SHA256;
+			*out_crypto = ZTE_ESC_CRYPTO_HMAC_SHA256;
+			return;
+		}
 		*out_mode = ZTE_ENH_ROW_ZTE17;
 		*out_crypto = ZTE_ESC_CRYPTO_AES_CMAC_128;
+		return;
+	}
+	if ((cap & 0x02U) != 0U) {
+		*out_mode = ZTE_ENH_ROW_ITU_HMAC_SHA256;
+		*out_crypto = ZTE_ESC_CRYPTO_HMAC_SHA256;
 		return;
 	}
 	*out_mode = ZTE_ENH_ROW_ITU16;
@@ -1144,7 +1162,7 @@ static bool me332_run_step1(struct zte_pond_ctx *ctx, struct zte_omci_me *esc)
 	struct zte_omci_table *res_tbl = ensure_attr_table(ctx, &esc->attrs[6]);
 	struct zte_omci_table *olt_res = ensure_attr_table(ctx, &esc->attrs[7]);
 	uint8_t psk[16], zero8[8] = { 0 }, auth_res[32], avc_len_be[4];
-	uint8_t state_val, key1;
+	uint8_t state_val, key1, cap;
 	size_t i, n, res_len = 16U;
 	bool ok;
 
@@ -1188,6 +1206,7 @@ static bool me332_run_step1(struct zte_pond_ctx *ctx, struct zte_omci_me *esc)
 		zte_secure_zero(onu_chal, sizeof(onu_chal));
 	}
 
+	cap = me332_olt_crypto_caps(esc);
 	derive_active_psk(&ctx->cfg, psk);
 	me332_resolve_mode_and_crypto(ctx, esc, &ctx->esc_active_mode,
 				      &ctx->esc_active_crypto);
@@ -1220,12 +1239,14 @@ static bool me332_run_step1(struct zte_pond_ctx *ctx, struct zte_omci_me *esc)
 	mib_queue_avc(ctx, 332, 0, attr_bit(9), &state_val, 1U);
 	if (ctx->esc_active_crypto == ZTE_ESC_CRYPTO_HMAC_SHA256)
 		zte_pond_log_event(ctx, "me332",
-				   "Step1 challenge response ready(ITU-HMAC) (%u row(s), olt=%s)",
+				   "Step1 challenge response ready(ITU-HMAC) (cap=0x%02x, %u row(s), olt=%s)",
+				   (unsigned int)cap,
 				   (unsigned int)n,
 				   ctx->olt_vendor_id[0] ? ctx->olt_vendor_id : "unknown");
 	else
 		zte_pond_log_event(ctx, "me332",
-				   "Step 1 challenge response ready (%u row(s), mode=%s, olt=%s)",
+				   "Step 1 challenge response ready (cap=0x%02x, %u row(s), mode=%s, olt=%s)",
+				   (unsigned int)cap,
 				   (unsigned int)n,
 				   ctx->esc_active_mode == ZTE_ENH_ROW_ITU16 ? "itu16" : "zte17",
 				   ctx->olt_vendor_id[0] ? ctx->olt_vendor_id : "unknown");
@@ -1571,6 +1592,9 @@ void zte_omci_mib_reset(struct zte_pond_ctx *ctx)
 				if (g_me_specs[i].class_id == 332U &&
 				    !omci_enh_sec_active(ctx))
 					continue;
+				if (g_me_specs[i].class_id == 350U ||
+				    g_me_specs[i].class_id == 373U)
+					continue;
 				put_be16(row, g_me_specs[i].class_id);
 				put_be16(key, row_seq++);
 				tbl_insert_sorted(mt, key, 2U, row, 2U);
@@ -1591,6 +1615,15 @@ void zte_omci_mib_reset(struct zte_pond_ctx *ctx)
 			ensure_attr_table(ctx, &e->attrs[7]);
 		}
 	}
+
+	/* ME 350 & ME 373: Huawei vendor singletons (runtime-only, omitted from MIB Upload) */
+	e = mib_instantiate(ctx, find_me_spec(350), 0U, false);
+	if (e)
+		set_u8(e, 2, ctx->cfg.huawei_ont_image_mode);
+
+	e = mib_instantiate(ctx, find_me_spec(373), 0U, false);
+	if (e)
+		set_u16(e, 14, ctx->cfg.huawei_ext_ont2_ability);
 
 	/* ME 65529 & ME 65530: CTC Extended ONU Info & LOID Auth */
 	e = mib_instantiate(ctx, find_me_spec(65529), 0U, false);
@@ -1650,6 +1683,13 @@ void zte_omci_refresh_identity(struct zte_pond_ctx *ctx)
 		set_ascii(e, 4, ctx->cfg.hw_ver);
 		set_ascii(e, 5, ctx->cfg.vendor_id);
 	}
+
+	e = mib_find(ctx, 350, 0U);
+	if (e)
+		set_u8(e, 2, ctx->cfg.huawei_ont_image_mode);
+	e = mib_find(ctx, 373, 0U);
+	if (e)
+		set_u16(e, 14, ctx->cfg.huawei_ext_ont2_ability);
 
 	e = mib_find(ctx, 65529, 0U);
 	if (e)
@@ -2772,12 +2812,19 @@ int zte_omci_handle_pdu(struct zte_pond_ctx *ctx, const uint8_t *rx,
 	}
 
 	case OMCI_ACT_TEST: {
-		uint8_t test_type = (payload_len >= 1U) ? payload[0] : 0x07U;
+		/*
+		 * Support both general/OEM layout (test type 0x07 in payload[0]) and
+		 * ITU-T G.988 A.2.18/A.3.18 optical line supervision (2-byte test config
+		 * header + test type bits 3..0 = 0x07 in payload[2], Huawei MA5800).
+		 */
+		uint8_t first = (payload_len >= 1U) ? payload[0] : 0x07U;
+		bool is_self_test = ((first & 0x0fU) == 0x07U) ||
+				    (payload_len >= 3U && (payload[2] & 0x0fU) == 0x07U);
 
 		*tx_len_out = resp_result_only(ctx, tci, action, dev_id,
 					       class_id, entity_id,
 					       OMCI_RES_SUCCESS, tx, tx_cap);
-		if (class_id == 263U && test_type == 0x07U) {
+		if (class_id == 263U && is_self_test) {
 			uint8_t tlv[15];
 			struct zte_omci_me *anig = mib_find_aliased(ctx, 263U, entity_id);
 			bool live = anig_read_and_encode_ddm(ctx, anig, tlv);
@@ -2787,7 +2834,7 @@ int zte_omci_handle_pdu(struct zte_pond_ctx *ctx, const uint8_t *rx,
 			zte_pond_log_event(ctx, "omci",
 					   "ANI-G Test(0x07) -> queued TestResult (TCI=%#06x, ddm=%s)",
 					   (unsigned int)tci, live ? "live" : "default");
-		} else if (class_id == 256U && test_type == 0x07U) {
+		} else if (class_id == 256U && is_self_test) {
 			static const uint8_t ok_res[1] = { 0x55U };
 
 			mib_queue_test_result(ctx, tci, dev_id, class_id,

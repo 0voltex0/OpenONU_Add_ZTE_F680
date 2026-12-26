@@ -382,6 +382,8 @@ struct zte_uci_cfg {
 	bool fttr_slave;
 	char fttr_loid[28];
 	char fttr_loid_passwd[16];
+	uint8_t huawei_ont_image_mode;
+	uint16_t huawei_ext_ont2_ability;
 };
 
 const char *zte_get_net_cfg_path(void);
