@@ -8,6 +8,8 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
+[![Website](https://img.shields.io/badge/Website-openonu.github.io%2FOpenONU-394eff?style=flat-square&logo=githubpages&logoColor=white)](https://openonu.github.io/OpenONU/)
+[![Sister Project](https://img.shields.io/badge/Sister%20Project-◆%20OpenFIR%20Fast%20Transfer-00b8d4?style=flat-square&logo=github&logoColor=white)](https://github.com/openfir)
 [![Kernel](https://img.shields.io/badge/Kernel-Linux%207.4%20Final-394eff?style=flat-square&logo=linux&logoColor=white)](target/linux/generic/kernel-7.4)
 [![Airoha](https://img.shields.io/badge/Airoha-AN7581%20%26%20AN7583%20(17%20Profiles)-1f2da0?style=flat-square)](target/linux/airoha)
 [![Realtek](https://img.shields.io/badge/Realtek-RTL9617C%20Taurus%20(10%20Profiles)-007f39?style=flat-square)](target/linux/rtl9617c)
@@ -17,6 +19,16 @@
 [![License](https://img.shields.io/badge/License-GPL--2.0-404042?style=flat-square)](LICENSE)
 
 </div>
+
+> [!TIP]
+> ### ✨ Official Sister Project · ◆ [OpenFIR — Zero-Dependency High-BDP Hybrid File & Directory Transfer Engine (`github.com/openfir`)](https://github.com/openfir)
+>
+> Built by the same author as **OpenONU's sister project** — an enterprise-grade, clean-room **Apache-2.0** high-speed file & directory transfer protocol and all-platform native frosted-glass client suite engineered for gigabit/10G broadband, NAS sync, and cross-border high-latency links:
+> - **Hybrid Anti-QoS Wire Engine**: Single-port **RFC 8446 TLS 1.3 + UDP GSO/GRO (`OF1`)** dual-stack acceleration with sub-second automatic failover when ISPs throttle or blackhole UDP.
+> - **0%-Overhead Cauchy GF(256) RS FEC + Rabin CDC**: Strictly 0% parity overhead on clean links, instant burst-loss recovery on lossy links, shift-resistant **1981 Rabin polynomial deduplication**, tarless directory sync, crash-resume, and **BLAKE2b-256 Merkle** verification.
+> - **6 Ultra-Lean Native Frosted-Glass Clients (0 Third-Party UI Deps)**: Pure C11 Linux TUI (`72 KiB`), Pure C++20 Linux X11 Gaussian-Blur GUI (`122 KiB`), Windows Direct2D/DWM Acrylic, macOS AppKit, iOS SwiftUI, and Android RenderEffect — **no Electron, Qt, GTK, or bloat**.
+>
+> 👉 **Explore & Star OpenFIR**: [**https://github.com/openfir**](https://github.com/openfir) &nbsp; [![Explore OpenFIR](https://img.shields.io/badge/Sister%20Project-◆%20OpenFIR%20v2.0%20High--Speed%20Transfer-00b8d4?style=for-the-badge&logo=github&logoColor=white)](https://github.com/openfir) [![OpenFIR Stars](https://img.shields.io/github/stars/openfir/openfir?style=for-the-badge&color=8B5CF6&label=OpenFIR%20Stars)](https://github.com/openfir/openfir)
 
 ---
 

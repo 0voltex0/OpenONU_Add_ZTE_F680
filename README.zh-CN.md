@@ -8,6 +8,8 @@
 
 [English](README.md) | **简体中文**
 
+[![官方网站](https://img.shields.io/badge/官方网站-openonu.github.io%2FOpenONU-394eff?style=flat-square&logo=githubpages&logoColor=white)](https://openonu.github.io/OpenONU/)
+[![姊妹项目](https://img.shields.io/badge/姊妹项目-◆%20OpenFIR%20高速传输引擎-00b8d4?style=flat-square&logo=github&logoColor=white)](https://github.com/openfir)
 [![Kernel](https://img.shields.io/badge/Kernel-Linux%207.4%20正式版-394eff?style=flat-square&logo=linux&logoColor=white)](target/linux/generic/kernel-7.4)
 [![Airoha](https://img.shields.io/badge/Airoha-AN7581%20%26%20AN7583%20(17%20机型)-1f2da0?style=flat-square)](target/linux/airoha)
 [![Realtek](https://img.shields.io/badge/Realtek-RTL9617C%20Taurus%20(10%20机型)-007f39?style=flat-square)](target/linux/rtl9617c)
@@ -17,6 +19,17 @@
 [![License](https://img.shields.io/badge/License-GPL--2.0-404042?style=flat-square)](LICENSE)
 
 </div>
+
+> [!TIP]
+> ### ✨ OpenONU 官方姊妹项目重磅推荐 · ◆ [OpenFIR — 零依赖全平台高 BDP 混合高速文件/目录传输引擎 (`github.com/openfir`)](https://github.com/openfir)
+>
+> 同作者匠心打造的 **OpenONU 姊妹项目**！专为**千兆/万兆宽带、家庭 NAS 同步、跨运营商及高延迟高丢包跨网环境**打造的开源高速传输协议与全平台原生毛玻璃客户端套件：
+> - ⚡ **抗 QoS 双栈混合加速引擎**：单端口（`:443` / `:9900`）融合 **RFC 8446 TLS 1.3 + UDP GSO/GRO（`OF1`）** 硬件级吞吐加速；遭遇运营商 UDP 限速或断流时亚秒级自动无缝回退，稳跑满速。
+> - 🛡️ **零开销 Cauchy GF(256) RS 纠错 + Rabin CDC 去重**：无丢包链路 **0% 额外开销**，高丢包链路毫秒级突发恢复；内置 **1981 Rabin 多项式增量分块去重**、无打包整目录同步、断网崩溃续传与 **BLAKE2b-256 Merkle** 密码学完整性校验。
+> - 🎨 **六大平台零第三方 UI 依赖原生毛玻璃客户端**：纯 C11 Linux TUI（仅 `72 KiB`）、纯 C++20 Linux X11 高斯模糊 GUI（仅 `122 KiB`）、Windows Direct2D/DWM 亚克力、macOS AppKit、iOS SwiftUI 与 Android RenderEffect —— **告别 Electron / Qt / GTK 臃肿**。
+> - 💎 **100% Apache-2.0 洁净源码 · 零第三方 GitHub 依赖** —— 搭配 OpenONU 光猫软路由实现全屋与异地极速传输！
+>
+> 👉 **欢迎访问与点亮 Star**：[**https://github.com/openfir**](https://github.com/openfir) &nbsp; [![访问 OpenFIR](https://img.shields.io/badge/姊妹项目-◆%20OpenFIR%20v2.0%20极速传输引擎-00b8d4?style=for-the-badge&logo=github&logoColor=white)](https://github.com/openfir) [![OpenFIR Stars](https://img.shields.io/github/stars/openfir/openfir?style=for-the-badge&color=8B5CF6&label=OpenFIR%20Stars)](https://github.com/openfir/openfir)
 
 ---
 
