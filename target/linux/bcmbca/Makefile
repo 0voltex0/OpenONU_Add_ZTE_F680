@@ -11,7 +11,7 @@ CPU_TYPE:=cortex-a53
 KERNEL_PATCHVER:=7.4
 
 include $(INCLUDE_DIR)/target.mk
-DEFAULT_PACKAGES += ubi-utils nand-utils ucode-mod-uci kmod-gpio-button-hotplug fitblk kmod-nf-conntrack-bridge
+DEFAULT_PACKAGES += ubi-utils nand-utils ucode-mod-uci kmod-gpio-button-hotplug fitblk kmod-nft-bridge
 
 define Target/Description
   Pure-source OpenONU (Linux 7.4) support for Broadcom BCMBCA ARM64 (BCM68560_B1 / TEWA-1108V) routers
