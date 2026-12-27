@@ -1311,10 +1311,10 @@ index d1910b67..a8de17f5 100644
 +		rcu_assign_pointer(dev->mt76.wcid[idx], NULL);
 +	spin_unlock_bh(&dev->mt76.status_lock);
 +
-+	spin_lock_bh(&phy->mt76->tx_lock);
++	spin_lock_bh(&dev->mt76.tx_lock);
 +	if (!list_empty(&msta->wcid.tx_list))
 +		list_del_init(&msta->wcid.tx_list);
-+	spin_unlock_bh(&phy->mt76->tx_lock);
++	spin_unlock_bh(&dev->mt76.tx_lock);
 +
 +	synchronize_net();
  
