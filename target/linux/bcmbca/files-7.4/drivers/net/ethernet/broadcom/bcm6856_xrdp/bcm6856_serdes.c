@@ -660,7 +660,7 @@ static int bcm6856_yt8821_apply_tuning_unlocked(struct phy_device *phydev)
 					 val & ~YT8821_SLEEP_SW_BIT);
 }
 
-static int bcm6856_yt8821_phy_fixup(struct phy_device *phydev)
+static int __maybe_unused bcm6856_yt8821_phy_fixup(struct phy_device *phydev)
 {
 	return bcm6856_yt8821_apply_tuning_unlocked(phydev);
 }
@@ -803,13 +803,10 @@ int bcm6856_ext_phy_apply_board_tuning(struct phy_device *phydev)
 	return 0;
 }
 
-int bcm6856_yt8821_register_fixup(void)
+void __init bcm6856_yt8821_register_fixup(void)
 {
-	return phy_register_fixup_for_uid(BCM6856_YT8821_PHY_ID, 0xffffffffU,
-					  bcm6856_yt8821_phy_fixup);
-}
-
-void bcm6856_yt8821_unregister_fixup(void)
-{
-	phy_unregister_fixup_for_uid(BCM6856_YT8821_PHY_ID, 0xffffffffU);
+#ifndef MODULE
+	phy_register_fixup_for_uid(BCM6856_YT8821_PHY_ID, 0xffffffffU,
+				   bcm6856_yt8821_phy_fixup);
+#endif
 }

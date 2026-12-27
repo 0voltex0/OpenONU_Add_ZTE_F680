@@ -5655,25 +5655,14 @@ static struct platform_driver bcm6856_xrdp_driver = {
 
 static int __init bcm6856_xrdp_mod_init(void)
 {
-	int ret;
+	bcm6856_yt8821_register_fixup();
 
-	ret = bcm6856_yt8821_register_fixup();
-	if (ret)
-		pr_warn(BCM6856_DRV_NAME
-			": YT8821C fixup register failed: %d\n", ret);
-
-	ret = platform_driver_register(&bcm6856_xrdp_driver);
-	if (ret) {
-		bcm6856_yt8821_unregister_fixup();
-		return ret;
-	}
-	return 0;
+	return platform_driver_register(&bcm6856_xrdp_driver);
 }
 
 static void __exit bcm6856_xrdp_mod_exit(void)
 {
 	platform_driver_unregister(&bcm6856_xrdp_driver);
-	bcm6856_yt8821_unregister_fixup();
 }
 
 module_init(bcm6856_xrdp_mod_init);
