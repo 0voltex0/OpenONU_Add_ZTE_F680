@@ -68,7 +68,7 @@ Signed-off-by: OpenWrt ZTE ZX279133 Maintainers <maintainers@immortalwrt.org>
 +
 +	f = br_fdb_find_rcu(br, addr, vid);
 +	if (!f || test_bit(BR_FDB_LOCAL, &f->flags) ||
-+	    test_bit(BR_FDB_STATIC, &f->flags) || !READ_ONCE(f->dst))
++	    test_bit(BR_FDB_STATIC, &f->flags) || !br_fdb_dst_port(f))
 +		return false;
 +
 +	now = jiffies;

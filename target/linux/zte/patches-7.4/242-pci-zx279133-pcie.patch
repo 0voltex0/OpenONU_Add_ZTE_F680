@@ -1068,11 +1068,11 @@ Wi-Fi-populated board device trees.
 +		 * link up (BIT(4)) without active link training (BIT(29)) so
 +		 * Gen2 speed-change Recovery does not return link-up early.
 +		 */
-+		u32 val = dw_pcie_readl_dbi(pci, PCIE_PORT_DEBUG1);
++		u32 val = dw_pcie_readl_dbi(pci, PORT_LINK_DEBUG1);
 +
-+		return (val & (PCIE_PORT_DEBUG1_LINK_UP |
-+			       PCIE_PORT_DEBUG1_LINK_IN_TRAINING)) ==
-+		       PCIE_PORT_DEBUG1_LINK_UP;
++		return (val & (PORT_LINK_DEBUG1_LINK_UP |
++			       PORT_LINK_DEBUG1_LINK_IN_TRAINING)) ==
++		       PORT_LINK_DEBUG1_LINK_UP;
 +	}
 +
 +	return !!(readl(pcie->csr_base + ZX_PCIE_CSR_LINK_STATUS) &
@@ -1081,8 +1081,8 @@ Wi-Fi-populated board device trees.
 +
 +static enum dw_pcie_ltssm zx279133_pcie_get_ltssm(struct dw_pcie *pci)
 +{
-+	u32 val = dw_pcie_readl_dbi(pci, PCIE_PORT_DEBUG0);
-+	enum dw_pcie_ltssm ltssm = FIELD_GET(PORT_LOGIC_LTSSM_STATE_MASK, val);
++	u32 val = dw_pcie_readl_dbi(pci, PORT_LINK_DEBUG0);
++	enum dw_pcie_ltssm ltssm = FIELD_GET(PORT_LINK_DEBUG0_LTSSM_MASK, val);
 +
 +	/*
 +	 * Ensure unoccupied slots return -ENODEV rather than -ETIMEDOUT in
@@ -1123,20 +1123,20 @@ Wi-Fi-populated board device trees.
 +	 * in POLL_COMPLIANCE; zx279132_pcie_promote_link_speed() then upgrades
 +	 * to Gen2 once L0 is established.
 +	 */
-+	val = dw_pcie_readl_dbi(pci, PCIE_LINK_WIDTH_SPEED_CONTROL);
-+	val &= ~PORT_LOGIC_LINK_WIDTH_MASK;
-+	val |= PORT_LOGIC_LINK_WIDTH(lanes);
++	val = dw_pcie_readl_dbi(pci, LINK_WIDTH_SPEED_CTRL);
++	val &= ~LINK_WIDTH_MASK;
++	val |= LINK_WIDTH(lanes);
 +	if (!pcie->is_zx279132 && pci->max_link_speed >= 2)
-+		val |= PORT_LOGIC_SPEED_CHANGE;
++		val |= SPEED_CHANGE;
 +	else
-+		val &= ~PORT_LOGIC_SPEED_CHANGE;
-+	dw_pcie_writel_dbi(pci, PCIE_LINK_WIDTH_SPEED_CONTROL, val);
++		val &= ~SPEED_CHANGE;
++	dw_pcie_writel_dbi(pci, LINK_WIDTH_SPEED_CTRL, val);
 +
 +	/* 0x710 [21:16] = lane mode (1=x1, 3=x2) */
-+	val = dw_pcie_readl_dbi(pci, PCIE_PORT_LINK_CONTROL);
-+	val &= ~PORT_LINK_MODE_MASK;
-+	val |= (lanes == 2) ? PORT_LINK_MODE_2_LANES : PORT_LINK_MODE_1_LANES;
-+	dw_pcie_writel_dbi(pci, PCIE_PORT_LINK_CONTROL, val);
++	val = dw_pcie_readl_dbi(pci, PORT_LINK_CTRL);
++	val &= ~PORT_LINK_CTRL_LC_MASK;
++	val |= (lanes == 2) ? PORT_LINK_CTRL_LC_2_LANES : PORT_LINK_CTRL_LC_1_LANES;
++	dw_pcie_writel_dbi(pci, PORT_LINK_CTRL, val);
 +
 +	/*
 +	 * 0x9c (LNKCAP2) + 0xa0 (LNKCTL2.TLS): dw_pcie_link_set_max_speed()
@@ -1191,14 +1191,14 @@ Wi-Fi-populated board device trees.
 +	dw_pcie_writel_dbi(pci, ZX_PCIE_DBI_LNKCTL2, val);
 +	dw_pcie_dbi_ro_wr_dis(pci);
 +
-+	val = dw_pcie_readl_dbi(pci, PCIE_LINK_WIDTH_SPEED_CONTROL);
-+	val |= PORT_LOGIC_SPEED_CHANGE;
-+	dw_pcie_writel_dbi(pci, PCIE_LINK_WIDTH_SPEED_CONTROL, val);
++	val = dw_pcie_readl_dbi(pci, LINK_WIDTH_SPEED_CTRL);
++	val |= SPEED_CHANGE;
++	dw_pcie_writel_dbi(pci, LINK_WIDTH_SPEED_CTRL, val);
 +
 +	for (i = 0; i < 20; i++) {
 +		msleep(5);
-+		val = dw_pcie_readl_dbi(pci, PCIE_LINK_WIDTH_SPEED_CONTROL);
-+		if (!(val & PORT_LOGIC_SPEED_CHANGE) &&
++		val = dw_pcie_readl_dbi(pci, LINK_WIDTH_SPEED_CTRL);
++		if (!(val & SPEED_CHANGE) &&
 +		    zx279133_pcie_link_up(pci))
 +			break;
 +	}
@@ -1363,10 +1363,10 @@ Wi-Fi-populated board device trees.
 +	 */
 +	if (pci->max_link_speed >= 3) {
 +		dw_pcie_dbi_ro_wr_en(pci);
-+		dw_pcie_writel_dbi(pci, PCIE_PORT_FORCE, ZX132_PORT_FORCE_VAL);
-+		val = dw_pcie_readl_dbi(pci, GEN3_EQ_CONTROL_OFF);
++		dw_pcie_writel_dbi(pci, PORT_FORCE_LINK, ZX132_PORT_FORCE_VAL);
++		val = dw_pcie_readl_dbi(pci, GEN3_EQ_CTRL);
 +		val = (val & ~ZX132_GEN3_EQ_PSET_MASK) | ZX132_GEN3_EQ_PSET_VAL;
-+		dw_pcie_writel_dbi(pci, GEN3_EQ_CONTROL_OFF, val);
++		dw_pcie_writel_dbi(pci, GEN3_EQ_CTRL, val);
 +		dw_pcie_dbi_ro_wr_dis(pci);
 +	}
 +
