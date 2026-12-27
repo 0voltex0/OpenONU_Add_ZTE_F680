@@ -189,12 +189,12 @@ jobs:
             usr/bin/fxs-sipd \
             usr/bin/fxs-h248d \
             usr/bin/dae \
-            usr/bin/honk \
+            usr/bin/honk-core \
             lib/firmware/bcm6856/rnr_host_bridge.bin \
             lib/firmware/bcm6856/rnr_natc_fastpath.bin; do
             test -f "$ROOTFS_DIR/$rel" || { echo "MISSING IN ROOTFS: $rel"; exit 1; }
           done
-          for ko in bcm6856_sys.ko bcm6856_natc.ko bcm6856_pon.ko bcm6856_fxs.ko; do
+          for ko in bcm6856_sys.ko bcm6856_natc.ko bcm6856_pon.ko bcm6856-fxs.ko; do
             find "$ROOTFS_DIR/lib/modules" -name "$ko" | grep -q . || { echo "MISSING KMOD IN ROOTFS: $ko"; exit 1; }
           done
 
