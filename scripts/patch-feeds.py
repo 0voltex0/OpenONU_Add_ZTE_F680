@@ -507,6 +507,123 @@ def main() -> int:
             strict=args.strict,
         )
 
+    # 8. Broadcom BCM685xx feed (crysister/bcm685xx-packages) Linux 7.4 fixes
+    bcm_feed = root / "feeds/bcm685xx"
+    if bcm_feed.is_dir():
+        # 8a. Linux 7.4 moved hex_to_bin() and mac_pton() declarations to <linux/hex.h>
+        patch_file(
+            bcm_feed / "bcm6856-pon/kmod/bcm6856_pon_bob.c",
+            marker="#include <linux/hex.h>",
+            old="#include <linux/errno.h>\n#include <linux/i2c.h>\n",
+            new="#include <linux/errno.h>\n#include <linux/hex.h>\n#include <linux/i2c.h>\n",
+            desc="bcm6856-pon bob include <linux/hex.h> for hex_to_bin on Linux 7.4",
+            strict=args.strict,
+        )
+        patch_file(
+            bcm_feed / "bcm6856-pon/kmod/bcm6856_pon_main.c",
+            marker="#include <linux/hex.h>",
+            old="#include <linux/fs.h>\n#include <linux/interrupt.h>\n",
+            new="#include <linux/fs.h>\n#include <linux/hex.h>\n#include <linux/interrupt.h>\n",
+            desc="bcm6856-pon main include <linux/hex.h> for hex_to_bin/mac_pton on Linux 7.4",
+            strict=args.strict,
+        )
+        patch_file(
+            bcm_feed / "bcm6856-rnr-offload/kmod/bcm6856_natc.c",
+            marker="#include <linux/hex.h>",
+            old="#include <linux/gfp.h>\n#include <linux/if_arp.h>\n",
+            new="#include <linux/gfp.h>\n#include <linux/hex.h>\n#include <linux/if_arp.h>\n",
+            desc="bcm6856-rnr-offload include <linux/hex.h> for mac_pton on Linux 7.4",
+            strict=args.strict,
+        )
+
+        # 8b. Linux 7.4 replaced struct crypto_aes_ctx + aes_expandkey() with
+        #     struct aes_enckey + aes_prepareenckey() in <crypto/aes.h>
+        ngpon_c = bcm_feed / "bcm6856-pon/kmod/bcm6856_pon_ngpon.c"
+        patch_file(
+            ngpon_c,
+            marker="#include <linux/version.h>",
+            old="#include <crypto/aes.h>\n",
+            new="#include <linux/version.h>\n#include <crypto/aes.h>\n",
+            desc="bcm6856-pon ngpon include <linux/version.h> for Linux 7.4 AES API",
+            strict=args.strict,
+        )
+        patch_file(
+            ngpon_c,
+            marker="ngpon_compute_cmac_k2_aes74",
+            old=(
+                "static int ngpon_compute_cmac_k2(const u8 key[16], u8 k2[16])\n"
+                "{\n"
+                "\tstruct crypto_aes_ctx ctx;\n"
+                "\tu8 zero[16] = { 0 };\n"
+                "\tu8 l[16], k1[16];\n"
+                "\tint ret;\n"
+                "\n"
+                "\tret = aes_expandkey(&ctx, key, AES_KEYSIZE_128);\n"
+            ),
+            new=(
+                "static int ngpon_compute_cmac_k2(const u8 key[16], u8 k2[16])\n"
+                "{\n"
+                "\t/* ngpon_compute_cmac_k2_aes74 */\n"
+                "#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)\n"
+                "\tstruct aes_enckey ctx;\n"
+                "#else\n"
+                "\tstruct crypto_aes_ctx ctx;\n"
+                "#endif\n"
+                "\tu8 zero[16] = { 0 };\n"
+                "\tu8 l[16], k1[16];\n"
+                "\tint ret;\n"
+                "\n"
+                "#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)\n"
+                "\tret = aes_prepareenckey(&ctx, key, AES_KEYSIZE_128);\n"
+                "#else\n"
+                "\tret = aes_expandkey(&ctx, key, AES_KEYSIZE_128);\n"
+                "#endif\n"
+            ),
+            desc="bcm6856-pon ngpon_compute_cmac_k2 Linux 7.4 AES API",
+            strict=args.strict,
+        )
+        patch_file(
+            ngpon_c,
+            marker="ngpon_aes_cmac128_aes74",
+            old=(
+                "static int ngpon_aes_cmac128(const u8 key[16], const u8 *msg, size_t len,\n"
+                "\t\t\t     u8 mac_out[16])\n"
+                "{\n"
+                "\tstruct crypto_aes_ctx ctx;\n"
+                "\tu8 zero[16] = { 0 };\n"
+                "\tu8 l[16], k1[16], k2[16], block[16], x[16] = { 0 };\n"
+                "\tsize_t n_blocks, i, j, rem;\n"
+                "\tbool complete;\n"
+                "\tint ret;\n"
+                "\n"
+                "\tret = aes_expandkey(&ctx, key, AES_KEYSIZE_128);\n"
+            ),
+            new=(
+                "static int ngpon_aes_cmac128(const u8 key[16], const u8 *msg, size_t len,\n"
+                "\t\t\t     u8 mac_out[16])\n"
+                "{\n"
+                "\t/* ngpon_aes_cmac128_aes74 */\n"
+                "#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)\n"
+                "\tstruct aes_enckey ctx;\n"
+                "#else\n"
+                "\tstruct crypto_aes_ctx ctx;\n"
+                "#endif\n"
+                "\tu8 zero[16] = { 0 };\n"
+                "\tu8 l[16], k1[16], k2[16], block[16], x[16] = { 0 };\n"
+                "\tsize_t n_blocks, i, j, rem;\n"
+                "\tbool complete;\n"
+                "\tint ret;\n"
+                "\n"
+                "#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)\n"
+                "\tret = aes_prepareenckey(&ctx, key, AES_KEYSIZE_128);\n"
+                "#else\n"
+                "\tret = aes_expandkey(&ctx, key, AES_KEYSIZE_128);\n"
+                "#endif\n"
+            ),
+            desc="bcm6856-pon ngpon_aes_cmac128 Linux 7.4 AES API",
+            strict=args.strict,
+        )
+
     return 0
 
 
