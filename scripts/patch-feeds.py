@@ -397,6 +397,14 @@ def main() -> int:
             desc="rtl9617c-dpi include <linux/hex.h> for mac_pton on Linux 7.4",
             strict=args.strict,
         )
+        patch_file(
+            rtl_feed / "rtl9617c-wfo/kmod/wfo.c",
+            marker="#include <linux/hex.h>",
+            old="#include <linux/etherdevice.h>\n",
+            new="#include <linux/etherdevice.h>\n#include <linux/hex.h>\n",
+            desc="rtl9617c-wfo include <linux/hex.h> for mac_pton on Linux 7.4",
+            strict=args.strict,
+        )
 
         # 7c. openwrt-fttr: use OpenWrt native include/rust-package.mk so it works with
         #     CONFIG_RUST_TOOLCHAIN_PREBUILT=y (feeds/packages rust-values.mk sets @!USE_RUST_TOOLCHAIN)
