@@ -624,6 +624,70 @@ def main() -> int:
             strict=args.strict,
         )
 
+        # 8c. Linux 7.4 embeds struct freq_qos_request max_freq_req by value
+        #     inside struct cpufreq_policy instead of holding a pointer.
+        sys_c = bcm_feed / "bcm6856-sys/kmod/bcm6856_sys.c"
+        patch_file(
+            sys_c,
+            marker="#include <linux/version.h>",
+            old="#include <linux/sysfs.h>\n#include <linux/workqueue.h>\n",
+            new="#include <linux/sysfs.h>\n#include <linux/version.h>\n#include <linux/workqueue.h>\n",
+            desc="bcm6856-sys include <linux/version.h> for Linux 7.4 cpufreq max_freq_req API",
+            strict=args.strict,
+        )
+        patch_file(
+            sys_c,
+            marker="bcm6856_turbo_work_max_freq_req74",
+            old=(
+                "\t\tif (policy->max_freq_req) {\n"
+                "\t\t\ts32 prio = policy->max_freq_req->pnode.prio;\n"
+                "\n"
+                "\t\t\tuser_max_khz = (prio == FREQ_QOS_MAX_DEFAULT_VALUE || prio <= 0) ?\n"
+                "\t\t\t\t       policy->cpuinfo.max_freq : (u32)prio;\n"
+            ),
+            new=(
+                "\t\t/* bcm6856_turbo_work_max_freq_req74 */\n"
+                "#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)\n"
+                "\t\tif (freq_qos_request_active(&policy->max_freq_req)) {\n"
+                "\t\t\ts32 prio = policy->max_freq_req.pnode.prio;\n"
+                "#else\n"
+                "\t\tif (policy->max_freq_req) {\n"
+                "\t\t\ts32 prio = policy->max_freq_req->pnode.prio;\n"
+                "#endif\n"
+                "\n"
+                "\t\t\tuser_max_khz = (prio == FREQ_QOS_MAX_DEFAULT_VALUE || prio <= 0) ?\n"
+                "\t\t\t\t       policy->cpuinfo.max_freq : (u32)prio;\n"
+            ),
+            desc="bcm6856-sys bcm6856_turbo_work_fn Linux 7.4 max_freq_req value access",
+            strict=args.strict,
+        )
+        patch_file(
+            sys_c,
+            marker="bcm6856_turbo_show_max_freq_req74",
+            old=(
+                "\t\tif (policy->max_freq_req) {\n"
+                "\t\t\ts32 prio = policy->max_freq_req->pnode.prio;\n"
+                "\n"
+                "\t\t\tumax_mhz = (prio == FREQ_QOS_MAX_DEFAULT_VALUE || prio <= 0) ?\n"
+                "\t\t\t\t   (policy->cpuinfo.max_freq / 1000U) : ((u32)prio / 1000U);\n"
+            ),
+            new=(
+                "\t\t/* bcm6856_turbo_show_max_freq_req74 */\n"
+                "#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)\n"
+                "\t\tif (freq_qos_request_active(&policy->max_freq_req)) {\n"
+                "\t\t\ts32 prio = policy->max_freq_req.pnode.prio;\n"
+                "#else\n"
+                "\t\tif (policy->max_freq_req) {\n"
+                "\t\t\ts32 prio = policy->max_freq_req->pnode.prio;\n"
+                "#endif\n"
+                "\n"
+                "\t\t\tumax_mhz = (prio == FREQ_QOS_MAX_DEFAULT_VALUE || prio <= 0) ?\n"
+                "\t\t\t\t   (policy->cpuinfo.max_freq / 1000U) : ((u32)prio / 1000U);\n"
+            ),
+            desc="bcm6856-sys turbo_ctrl_show Linux 7.4 max_freq_req value access",
+            strict=args.strict,
+        )
+
     return 0
 
 
