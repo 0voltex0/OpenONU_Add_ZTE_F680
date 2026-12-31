@@ -381,6 +381,9 @@ platform_check_image() {
 	zte,zxhn-z500)
 		zte_z500_check_image "$1"
 		;;
+	zte,zxhn-f680-v6)
+		zte_f680_v6_check_image "$1"
+		;;
 	*)
 		v "Unsupported zx279128 board: $(board_name)"
 		return 1
@@ -394,6 +397,9 @@ platform_do_upgrade() {
 		# Returns only if flash was not touched; on mid-write failure
 		# zte_z500_hold pauses instead of letting stage2 reboot.
 		zte_z500_do_upgrade "$1"
+		;;
+	zte,zxhn-f680-v6)
+		zte_f680_v6_do_upgrade "$1"
 		;;
 	*)
 		default_do_upgrade "$1"
