@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 #
-# ZTE ZXHN F680 V6 (AC2100 GPON Gateway):
-#  - ZX279128S (dual ARMv7 Cortex-A9), DDR3, NAND flash
-#  - GPON WAN, 4x GE LAN switch ports, 1x FXS, 1x USB host port
-#  - Dual-band Wi-Fi (2.4 GHz 2x2 + 5 GHz 4x4 802.11ac) on PCIe
+# ZTE ZXHN F680 V6 (ZX279128S dual ARMv7 Cortex-A9):
+#  - 128 MiB DDR3, NAND flash, GPON WAN, GE LAN switch, USB host
+#  - MT7615AN (5 GHz) + MT7603EN (2.4 GHz) on PCIe
 
 # Stock zxboot keeps its Ethernet DMA rings at 0x41000000 / 0x41800000 while
 # booting a TFTP'd uImage. Load at 0x42800040 (+64B uImage header) so bootm
