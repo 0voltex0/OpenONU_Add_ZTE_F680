@@ -23,7 +23,6 @@ ZTE_F680_V6_COMMON_PACKAGES := \
 	kmod-mt7603 \
 	kmod-mt7615e \
 	kmod-mt7615-firmware \
-	kmod-mt7663-firmware-ap \
 	kmod-usb2 \
 	kmod-usb3 \
 	wpad-basic-mbedtls \
