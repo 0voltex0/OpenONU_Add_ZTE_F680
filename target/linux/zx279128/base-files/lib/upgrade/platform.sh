@@ -28,6 +28,8 @@ ZTE_Z500_TMPDIR="/tmp/zx500-upgrade"
 
 ZTE_Z500_KERNEL_CRC_LEN=$((0x37fdcc))
 
+[ -f /lib/upgrade/platform-f680.sh ] && . /lib/upgrade/platform-f680.sh
+
 # Same write-permission check as target/linux/zte/base-files/lib/upgrade/platform.sh.
 zte_mtd_is_writeable() {
 	local idx="$1" flags
