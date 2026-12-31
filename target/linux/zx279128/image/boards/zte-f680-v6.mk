@@ -43,7 +43,7 @@ ZTE_F680_V6_COMMON_PACKAGES := \
 define Device/zte_zxhn-f680-v6
   DEVICE_VENDOR := ZTE
   DEVICE_MODEL := ZXHN F680 V6
-  DEVICE_DTS := zte/zx279128s-zte-f680-v6
+  DEVICE_DTS := zx279128s-zte-f680-v6
   SUPPORTED_DEVICES := zte,zxhn-f680-v6 zte,f680-v6 zte,f680
   KERNEL_NAME := zImage
   KERNEL_LOADADDR := 0x40008000
