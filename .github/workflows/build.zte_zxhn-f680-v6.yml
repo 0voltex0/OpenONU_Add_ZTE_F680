@@ -1,10 +1,10 @@
-name: Build OpenONU ZTE ZX279128 Fleet (ZXHN F680 V6, Linux 7.4 ARMv7)
+name: Build OpenONU ZTE ZX279128 (ZXHN F680 V6, Linux 7.4 ARMv7)
 
 on:
   workflow_dispatch:
 
 concurrency:
-  group: build-zxf680-${{ github.ref }}
+  group: build-zte_zxhn-f680-v6-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -52,6 +52,23 @@ jobs:
       - name: Configure ZTE ZX279128 (ZXHN F680 V6, Linux 7.4)
         run: |
           cp configs/zx279128.config .config
+
+          # Strip packages known to trigger Kconfig recursive dependency loops in feeds
+          sed -i \
+            -e '/CONFIG_PACKAGE_qt5base/d' \
+            -e '/CONFIG_PACKAGE_openwrt-fttr/d' \
+            -e '/CONFIG_PACKAGE_luci-app-rtl9617c-qos/d' \
+            -e '/CONFIG_PACKAGE_bridger/d' \
+            .config
+
+          # Select zte_zxhn-f680-v6 and deselect zte_zxhn-z500 if locked in base config
+          sed -i \
+            -e 's/^CONFIG_TARGET_zx279128_generic_DEVICE_zte_zxhn-z500=y/# CONFIG_TARGET_zx279128_generic_DEVICE_zte_zxhn-z500 is not set/' \
+            -e '/^# CONFIG_TARGET_zx279128_generic_DEVICE_zte_zxhn-f680-v6 is not set/d' \
+            -e '/^CONFIG_TARGET_zx279128_generic_DEVICE_zte_zxhn-f680-v6=/d' \
+            .config
+          echo 'CONFIG_TARGET_zx279128_generic_DEVICE_zte_zxhn-f680-v6=y' >> .config
+
           make defconfig
 
           assert_cfg() { grep -q "^$1$" .config || { echo "MISSING CONFIG: $1"; grep "${1%%=*}" .config || true; exit 1; }; }
@@ -90,7 +107,7 @@ jobs:
       - name: Upload ZTE ZXHN F680 V6 firmware artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: firmware-zxf680-linux74
+          name: firmware-zte_zxhn-f680-v6-linux74
           path: release_out/*
           retention-days: 7
 
@@ -101,10 +118,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download built ZTE ZX279128 F680 V6 firmware
+      - name: Download built ZTE ZXHN F680 V6 firmware
         uses: actions/download-artifact@v6
         with:
-          name: firmware-zxf680-linux74
+          name: firmware-zte_zxhn-f680-v6-linux74
           path: release_assets
 
       - name: Generate SHA256SUMS
@@ -118,20 +135,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="zxf680-v$(date -u +%Y%m%d)-r${{ github.run_number }}"
-          TITLE="OpenONU ZTE ZX279128 Fleet — ZXHN F680 V6 (Linux 7.4 Final ARMv7) - $(date -u +%Y-%m-%d)"
+          TAG="zte_zxhn-f680-v6-v$(date -u +%Y%m%d)-r${{ github.run_number }}"
+          TITLE="OpenONU ZTE ZX279128 — ZXHN F680 V6 (Linux 7.4 Final ARMv7) - $(date -u +%Y-%m-%d)"
           cat << 'NOTES' > release_notes.md
           ### OpenONU ZTE ZXHN F680 V6 Firmware Build Summary
-          - **Kernel**: **Linux 7.4 Final** (`linux-7.4.tar.xz`, ported from `fxfall/ZWRT` `target/linux/zx279128`)
-          - **Hardware Stack**: ZX279128S ARMv7 SoC, on-SoC PPE + switch, MT7615AN (5 GHz) + MT7603EN (2.4 GHz) with L2C-310 IO read lock serialization (`mt76` patch `0180`), FullCone NAT (`CONFIG_NF_CONNTRACK_CHAIN_EVENTS=y`), native nftables TPROXY / Socket / TUN kmods, TCP BBR, default `nf_conntrack_max=65536`, lean **LuCI OpenONU Theme r8** + Simplified Chinese fitting the SquashFS rootfs slot.
+          - **Kernel**: **Linux 7.4 Final** (`linux-7.4.tar.xz`, `target/linux/zx279128`)
+          - **Hardware Stack**: ZX279128S ARMv7 SoC, on-SoC PPE + switch, MT7615AN (5 GHz) + MT7603EN (2.4 GHz), USB host support, FullCone NAT, native nftables TPROXY / Socket / TUN kmods, TCP BBR, lean **LuCI OpenONU Theme r8** + Simplified Chinese.
           - **Formats**: `*-zte_zxhn-f680-v6-squashfs-sysupgrade.bin` and `*-zte_zxhn-f680-v6-initramfs.uImage` (RAM-boot at `0x42800040`).
 
-          ### Supported ZTE ZX279128 Device (1 Profile)
-          | Profile | Board | SoC / Flash Layout | Interfaces | Wireless |
-          | --- | --- | --- | --- | --- |
-          | `zte_zxhn-f680-v6` | ZTE ZXHN F680 V6 | ZX279128S, NAND flash | GPON WAN + GE LAN + USB | MT7615AN (5 GHz) + MT7603EN (2.4 GHz) |
+          ### Supported Device
+          | Profile | Board | SoC | Wireless & I/O |
+          | --- | --- | --- | --- |
+          | `zte_zxhn-f680-v6` | ZTE ZXHN F680 V6 | ZX279128S ARMv7 | MT7615AN (5 GHz) + MT7603EN (2.4 GHz), USB |
 
-          > **Flashing Note**: Always back up vendor flash first and verify `SHA256SUMS.txt`. For initial install, boot `*-initramfs.uImage` via U-Boot/bootloader TFTP (`0x42800040`), then run `sysupgrade -n openonu-*-zte_zxhn-f680-v6-squashfs-sysupgrade.bin`. Built from commit `${{ github.sha }}`.
+          > **Flashing Note**: Back up stock flash first, verify `SHA256SUMS.txt`, test `*-initramfs.uImage` via RAM-boot (`0x42800040`) first, and confirm MTD partitions/CRCs before running `sysupgrade`. Built from commit `${{ github.sha }}`.
           NOTES
           gh release create "$TAG" release_assets/* \
             --repo "${{ github.repository }}" \
