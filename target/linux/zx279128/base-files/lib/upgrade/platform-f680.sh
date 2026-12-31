@@ -344,27 +344,4 @@ zte_f680_v6_do_upgrade() {
 	return 0
 }
 
-platform_check_image() {
-	[ "$#" -gt 1 ] && return 1
 
-	case "$(board_name)" in
-	zte,zxhn-f680-v6)
-		zte_f680_v6_check_image "$1"
-		;;
-	*)
-		v "Unsupported zx279128 board: $(board_name)"
-		return 1
-		;;
-	esac
-}
-
-platform_do_upgrade() {
-	case "$(board_name)" in
-	zte,zxhn-f680-v6)
-		zte_f680_v6_do_upgrade "$1"
-		;;
-	*)
-		default_do_upgrade "$1"
-		;;
-	esac
-}
