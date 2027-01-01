@@ -233,3 +233,8 @@
 &usb0 {
 	status = "okay";
 };
+
+chosen {
+        stdout-path = "serial0:115200n8";
+        bootargs = "earlycon=pl011,0x94405000,115200n8 console=ttyAMA0,115200n8";
+};
