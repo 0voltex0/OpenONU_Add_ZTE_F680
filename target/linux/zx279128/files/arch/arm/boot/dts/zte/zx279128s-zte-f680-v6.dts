@@ -25,9 +25,9 @@
 	};
 
 	chosen {
-		stdout-path = "serial0:115200n8";
-		bootargs = "console=ttyAMA0,115200n8";
-	};
+	stdout-path = "serial0:115200n8";
+	bootargs = "earlycon=pl011,0x94405000,115200n8 console=ttyAMA0,115200n8";
+    };
 
 	memory@40000000 {
 		device_type = "memory";
@@ -84,6 +84,8 @@
 
 &uart1 {
 	status = "okay";
+	assigned-clocks = <&lsp0crm ZX279128S_LSP0_UART1_WCLK>;
+	assigned-clock-parents = <&topcrm ZX279128S_TOP_LSP0_25M>;
 };
 
 &spifc {
@@ -234,7 +236,4 @@
 	status = "okay";
 };
 
-chosen {
-        stdout-path = "serial0:115200n8";
-        bootargs = "earlycon=pl011,0x94405000,115200n8 console=ttyAMA0,115200n8";
-};
+
