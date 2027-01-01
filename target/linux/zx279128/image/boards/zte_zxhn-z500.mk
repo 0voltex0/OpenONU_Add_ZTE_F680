@@ -9,7 +9,7 @@
 # Stock zxboot keeps its Ethernet DMA rings at 0x41000000 / 0x41800000 while
 # booting a TFTP'd uImage. Load at 0x42800040 (+64B uImage header) so bootm
 # enters the payload cleanly without overlapping zxboot DMA rings.
-RAMBOOT_ADDR := 0x42800040
+RAMBOOT_ADDR := 0x40008000
 
 define Build/uImage-ramboot-zx128
 	$(if $(UIMAGE_TIME),SOURCE_DATE_EPOCH="$(UIMAGE_TIME)") \
@@ -46,7 +46,7 @@ ZTE_Z500_COMMON_PACKAGES := \
 define Device/zte_zxhn-z500
   DEVICE_VENDOR := ZTE
   DEVICE_MODEL := ZXHN Z500
-  DEVICE_DTS := zx279128s-zte-zxhn-z500
+  DEVICE_DTS := zx279128-zte-zxhn-z500
   SUPPORTED_DEVICES := zte,zxhn-z500 zte,z500
   KERNEL_NAME := zImage
   KERNEL_LOADADDR := 0x40008000
