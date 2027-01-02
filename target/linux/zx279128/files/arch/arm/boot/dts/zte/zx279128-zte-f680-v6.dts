@@ -19,14 +19,11 @@
 
 	aliases {
 		serial0 = &uart1;		/* 0x94405000 (stock serial0) */
-		led-boot = &led_power;
-		led-failsafe = &led_power;
-		led-running = &led_power;
 	};
 
 	chosen {
 		stdout-path = "serial0:115200n8";
-		bootargs = "earlycon=zteuart,0x94405000 initcall_debug";
+		bootargs = "earlycon=zteuart,0x94405000 clk_ignore_unused maxcpus=1 initcall_debug";
 	};
 
 	memory@40000000 {
@@ -34,48 +31,6 @@
 		reg = <0x40000000 0x08000000>;
 	};
 
-	leds {
-		compatible = "gpio-leds";
-
-		/* UNCONFIRMED GPIOs/colors/functions — verify via LED test */
-		led_power: led-0 {
-			function = LED_FUNCTION_STATUS;
-			color = <LED_COLOR_ID_WHITE>;
-			gpios = <&gpio3 1 GPIO_ACTIVE_LOW>;
-			default-state = "on";
-		};
-
-		led_wan: led-1 {
-			function = LED_FUNCTION_WAN_ONLINE;
-			color = <LED_COLOR_ID_GREEN>;
-			gpios = <&gpio3 2 GPIO_ACTIVE_LOW>;
-		};
-
-		led_lan: led-2 {
-			function = LED_FUNCTION_LAN;
-			color = <LED_COLOR_ID_GREEN>;
-			gpios = <&gpio3 3 GPIO_ACTIVE_LOW>;
-		};
-
-		led_wifi: led-3 {
-			function = LED_FUNCTION_WLAN;
-			color = <LED_COLOR_ID_BLUE>;
-			gpios = <&gpio3 4 GPIO_ACTIVE_LOW>;
-		};
-	};
-
-	keys {
-		compatible = "gpio-keys-polled";
-		poll-interval = <50>;
-
-		/* UNCONFIRMED GPIO — verify on F680 V6 */
-		key-restart {
-			label = "reset";
-			gpios = <&gpio1 2 GPIO_ACTIVE_LOW>;
-			linux,code = <KEY_RESTART>;
-			debounce-interval = <60>;
-		};
-	};
 };
 
 &uart0 {
@@ -92,7 +47,7 @@
 	flash@0 {
 		compatible = "spi-nand";
 		reg = <0>;
-		spi-max-frequency = <50000000>;
+		spi-max-frequency = <25000000>;
 
 		/*
 		 * Verify against F680 /proc/mtd and stock partition table
@@ -190,28 +145,28 @@
 			reg = <0>;
 			label = "wan";
 			phy-mode = "internal";
-			phy-handle = <&phy10>;
+			fixed-link { speed = <1000>; full-duplex; };
 		};
 
 		port@1 {
 			reg = <1>;
 			label = "lan1";
 			phy-mode = "internal";
-			phy-handle = <&phy11>;
+			fixed-link { speed = <1000>; full-duplex; };
 		};
 
 		port@2 {
 			reg = <2>;
 			label = "lan2";
 			phy-mode = "internal";
-			phy-handle = <&phy12>;
+			fixed-link { speed = <1000>; full-duplex; };
 		};
 
 		port@3 {
 			reg = <3>;
 			label = "lan3";
 			phy-mode = "internal";
-			phy-handle = <&phy13>;
+			fixed-link { speed = <1000>; full-duplex; };
 		};
 	};
 };
@@ -233,3 +188,97 @@
 &usb0 {
 	status = "okay";
 };
+
+/* pl011 needs a real uartclk; the CRM reports 0 Hz on this non-S part.
+ * Verify in U-Boot: md.l 0x94405024 2 -> uartclk = 16*115200*(IBRD + FBRD/64)
+ *   0x0d 0x24 -> 25 MHz   |   0x36 0x10 -> 100 MHz */
+/ {
+	uart_clk: uart-clk {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <25000000>;
+	};
+};
+
+&uart1 {
+	clocks = <&uart_clk>, <&uart_clk>;
+	clock-names = "uartclk", "apb_pclk";
+	status = "okay";
+};
+
+/* The CRM hands out 0-rate clocks on this non-S part:
+ *   spi-zx.c zx_qspi_set_speed(): !rounded || rounded > max_hz -> -EINVAL
+ * U-Boot already programmed the real dividers, so a plausible fixed rate is
+ * enough. SPI wclk MUST be <= the flash spi-max-frequency (25 MHz). */
+/ {
+	spi_wclk: spi-wclk {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <25000000>;
+	};
+
+	spi_pclk: spi-pclk {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <100000000>;
+	};
+
+	mdio_wclk: mdio-wclk {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <100000000>;
+	};
+
+	mdio_pclk: mdio-pclk {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <100000000>;
+	};
+};
+
+&spifc {
+	clocks = <&spi_wclk>, <&spi_pclk>;
+	clock-names = "wclk", "pclk";
+};
+
+&mdio0 {
+	clocks = <&mdio_wclk>, <&mdio_pclk>;
+	clock-names = "wclk", "pclk";
+};
+
+/* debug: MDIO bisect - of_mdiobus_register() skips disabled children.
+ * Labels stay defined so &eth0 phy-handles still resolve. */
+&phy10 { status = "disabled"; };
+&phy11 { status = "disabled"; };
+&phy12 { status = "disabled"; };
+&phy13 { status = "disabled"; };
+
+/* debug: MDIO round 2 - bisect proved the -22 is in the bus/driver, not the
+ * PHYs. Two candidates: missing MDC target property (of_property_read_u32
+ * returns -EINVAL when absent) and a wclk too fast for the divider field.
+ * Later overrides win in dtc. */
+/ {
+	mdio_wclk25: mdio-wclk-25 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <25000000>;
+	};
+};
+
+&mdio0 {
+	clocks = <&mdio_wclk25>, <&mdio_pclk>;
+	clock-names = "wclk", "pclk";
+	clock-frequency = <2500000>;
+};
+
+&phy10 { status = "okay"; };
+&phy11 { status = "okay"; };
+&phy12 { status = "okay"; };
+&phy13 { status = "okay"; };
+
+/* debug: fixed-link bring-up. phylink_create() picks MLO_AN_FIXED when a
+ * fixed-link child exists and phylink_of_phy_connect() returns 0 early, so
+ * the netdevs come up without the MDIO bus. U-Boot already set the internal
+ * PHYs to 1000/full. Link state is static - remove once MDIO is fixed. */
+&mdio0 { status = "disabled"; };
+
