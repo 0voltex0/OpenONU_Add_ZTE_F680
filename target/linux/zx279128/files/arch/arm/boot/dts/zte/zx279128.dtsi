@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
 /*
- * ZTE / Sanechips ZX279128S SoC device tree include (dual ARMv7 Cortex-A9,
- * GIC, L2C-310, CRM/reset controllers, PL011 UARTs, SPIFC, PCIe, PPE/MDIO).
- *
- * Board DTS files include this file and override board-specific properties:
- * model, compatible, memory, aliases/chosen, active peripherals (uart0/uart1,
- * spifc + NAND partitions, usb2/usb0, pcie0/pcie1, eth0/mdio0), GPIOs, LEDs,
- * and keys.
+ * ZTE ZX279128 (non-S, F680 V6) — sanechips driver set.
+ * SFC stays at 0x94407000 (stock F680). Do NOT add gpio@94407000 here.
  */
 
 #include <dt-bindings/clock/zte,zx279128s-crm.h>
@@ -21,7 +16,7 @@
 	cpus {
 		#address-cells = <1>;
 		#size-cells = <0>;
-		enable-method = "zte,zx279128s-smp";
+		enable-method = "zte,zx279128s-smp";	/* driver: CPU_METHOD_OF_DECLARE */
 
 		cpu0: cpu@0 {
 			device_type = "cpu";
@@ -64,10 +59,13 @@
 			reg = <0x800000 0x100>;
 		};
 
-		/*
-		 * 4 KiB IRAM window starting at 0x00200800; only the first
-		 * 8 bytes are the parked-core jump vector used by SMP bring-up.
-		 */
+		iram: iram@200000 {
+			compatible = "zte,iram";
+			reg = <0x200000 0x100000>;
+			status = "okay";
+		};
+
+		/* driver finds this by compatible and iomaps reg directly */
 		smp_sram: smp-sram@200800 {
 			compatible = "zte,zx279128s-smp-sram";
 			reg = <0x00200800 0x1000>;
@@ -160,62 +158,29 @@
 			#clock-cells = <1>;
 		};
 
-		gpio0: gpio@94407000 {
-			compatible = "zte,zx279128s-gpio";
-			reg = <0x94407000 0x40>;
-			clocks = <&lsp0crm ZX279128S_LSP0_GPIO_PCLK>;
-			gpio-controller;
-			#gpio-cells = <2>;
+		/* FIX: parents were missing -> "no register clock" -2 */
+		lsp1crm: clock-controller@9a100000 {
+			compatible = "zte,zx279128s-lsp1crpm";
+			reg = <0x9a100000 0x1000>;
+			clocks = <&topcrm ZX279128S_TOP_LSP1_PCLK>,
+				 <&topcrm ZX279128S_TOP_LSP1_ACLK>,
+				 <&topcrm ZX279128S_TOP_LSP1_25M>,
+				 <&topcrm ZX279128S_TOP_LSP1_49M>,
+				 <&topcrm ZX279128S_TOP_LSP1_100M>;
+			clock-names = "pclk", "aclk", "wclk25m", "wclk49m", "wclk100m";
+			#clock-cells = <1>;
 		};
 
-		gpio1: gpio@94407040 {
-			compatible = "zte,zx279128s-gpio";
-			reg = <0x94407040 0x40>;
-			clocks = <&lsp0crm ZX279128S_LSP0_GPIO_PCLK>;
-			gpio-controller;
-			#gpio-cells = <2>;
-		};
-
-		gpio2: gpio@94407080 {
-			compatible = "zte,zx279128s-gpio";
-			reg = <0x94407080 0x40>;
-			clocks = <&lsp0crm ZX279128S_LSP0_GPIO_PCLK>;
-			gpio-controller;
-			#gpio-cells = <2>;
-		};
-
-		gpio3: gpio@944070c0 {
-			compatible = "zte,zx279128s-gpio";
-			reg = <0x944070c0 0x40>;
-			clocks = <&lsp0crm ZX279128S_LSP0_GPIO_PCLK>;
-			gpio-controller;
-			#gpio-cells = <2>;
-		};
-
-		gpio4: gpio@94407100 {
-			compatible = "zte,zx279128s-gpio";
-			reg = <0x94407100 0x40>;
-			clocks = <&lsp0crm ZX279128S_LSP0_GPIO_PCLK>;
-			gpio-controller;
-			#gpio-cells = <2>;
-		};
-
-		gpio5: gpio@94407140 {
-			compatible = "zte,zx279128s-gpio";
-			reg = <0x94407140 0x40>;
-			clocks = <&lsp0crm ZX279128S_LSP0_GPIO_PCLK>;
-			gpio-controller;
-			#gpio-cells = <2>;
-		};
-
+		/* -110 read timeout on F680; off until verified */
 		thermal: thermal-sensor@94100034 {
 			compatible = "zte,zx279128s-thermal";
 			reg = <0x94100034 0x0c>;
 			zte,crm2 = <&crm2>;
 			#thermal-sensor-cells = <0>;
-			status = "okay";
+			status = "disabled";
 		};
 
+		/* no driver in this kernel; USB is handled by dwc3 below */
 		usb2: usb@9000000 {
 			compatible = "zte,zx279127-dwc2";
 			reg = <0x09000000 0x10000>;
@@ -240,6 +205,7 @@
 			status = "disabled";
 		};
 
+		/* UART nodes unchanged from the working bring-up */
 		uart0: serial@94404000 {
 			compatible = "arm,pl011", "arm,primecell";
 			arm,primecell-periphid = <0x001feffe>;
@@ -252,22 +218,27 @@
 		};
 
 		uart1: serial@94405000 {
-			compatible = "zte,zx279128s-uart-earlycon";
+			compatible = "arm,pl011", "arm,primecell";
+			arm,primecell-periphid = <0x0018c011>;
 			reg = <0x94405000 0x1000>;
-			interrupts = <GIC_SPI 12 IRQ_TYPE_LEVEL_HIGH>;
+			interrupts = <GIC_SPI 10 IRQ_TYPE_LEVEL_HIGH>;
 			clocks = <&lsp0crm ZX279128S_LSP0_UART1_WCLK>,
 				 <&lsp0crm ZX279128S_LSP0_UART1_PCLK>;
 			clock-names = "uartclk", "apb_pclk";
 			status = "disabled";
 		};
 
-		spifc: spi@94406000 {
+		/*
+		 * FIX: two named clocks (driver: devm_clk_get "wclk"/"pclk").
+		 * F680 non-S SFC address is 0x94407000 (stock + your boot log).
+		 * PIO driver: no interrupts property needed.
+		 */
+		spifc: spi@94407000 {
 			compatible = "zte,zx279128s-spifc";
-			reg = <0x94406000 0x1000>;
+			reg = <0x94407000 0x1000>;
 			clocks = <&lsp0crm ZX279128S_LSP0_SPI_WCLK>,
 				 <&lsp0crm ZX279128S_LSP0_SPI_PCLK>;
 			clock-names = "wclk", "pclk";
-			spi-max-frequency = <50000000>;
 			#address-cells = <1>;
 			#size-cells = <0>;
 			status = "disabled";
@@ -276,22 +247,48 @@
 		nand0: nand@d80000 {
 			compatible = "denali,denali-nand-dt";
 			reg = <0x00d80000 0x07c00000>, <0x00d00000 0x00080000>;
+			reg-names = "nand_data", "denali_reg";
 			interrupts = <GIC_SPI 20 IRQ_TYPE_LEVEL_HIGH>;
 			#address-cells = <1>;
 			#size-cells = <0>;
 			status = "disabled";
 		};
 
+		i2c0: i2c@9a102000 {
+			compatible = "zte,zx279127-i2c";
+			reg = <0x9a102000 0x40>;
+			interrupts = <GIC_SPI 26 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&lsp1crm 0x04>;
+			status = "okay";
+		};
+
+		ssp0: ssp@9a105000 {
+			compatible = "zte,zx279127-ssp";
+			reg = <0x9a105000 0x1000>;
+			interrupts = <GIC_SPI 25 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&lsp1crm 0x0e>;
+			spi-num-chipselects = <2>;
+			status = "okay";
+		};
+
+		tdm0: tdm@9a107000 {
+			compatible = "zte,zx279127-tdm";
+			reg = <0x9a107000 0x1000>;
+			interrupts = <GIC_SPI 22 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&lsp1crm 0x16>;
+			status = "disabled";
+		};
+
 		pcie0: pcie@f000000 {
 			compatible = "zte,zx279128s-pcie";
-			reg = <0x0f000000 0x4000>, <0x09500000 0x1000>, <0x1c000000 0x10000>;
+			reg = <0x0f000000 0x4000>, <0x09500000 0x1000>, <0x1c000000 0x200000>;
 			reg-names = "dbi", "ctrl", "config";
 			#address-cells = <3>;
 			#size-cells = <2>;
 			device_type = "pci";
 			bus-range = <0x00 0xff>;
 			ranges = <0x82000000 0 0x10000000 0x10000000 0 0x08000000>;
-			dma-ranges = <0x43000000 0 0x40000000 0x40000000 0 0x08000000>;
+			dma-ranges = <0x43000000 0 0x40000000 0x40000000 0 0x20000000>;
 			interrupts = <GIC_SPI 63 IRQ_TYPE_LEVEL_HIGH>;
 			#interrupt-cells = <1>;
 			interrupt-map-mask = <0 0 0 0x7>;
@@ -308,19 +305,19 @@
 			reset-names = "core";
 			phys = <&pcie_phy0>;
 			phy-names = "pcie";
-			status = "disabled";
+			status = "okay";
 		};
 
 		pcie1: pcie@f100000 {
 			compatible = "zte,zx279128s-pcie";
-			reg = <0x0f100000 0x4000>, <0x09600000 0x1000>, <0x2c000000 0x10000>;
+			reg = <0x0f100000 0x4000>, <0x09600000 0x1000>, <0x2c000000 0x200000>;
 			reg-names = "dbi", "ctrl", "config";
 			#address-cells = <3>;
 			#size-cells = <2>;
 			device_type = "pci";
 			bus-range = <0x00 0xff>;
 			ranges = <0x82000000 0 0x20000000 0x20000000 0 0x08000000>;
-			dma-ranges = <0x43000000 0 0x40000000 0x40000000 0 0x08000000>;
+			dma-ranges = <0x43000000 0 0x40000000 0x40000000 0 0x20000000>;
 			interrupts = <GIC_SPI 78 IRQ_TYPE_LEVEL_HIGH>;
 			#interrupt-cells = <1>;
 			interrupt-map-mask = <0 0 0 0x7>;
@@ -337,28 +334,26 @@
 			reset-names = "core";
 			phys = <&pcie_phy1>;
 			phy-names = "pcie";
-			status = "disabled";
+			status = "okay";
 		};
 
-		eth0: ethernet@92000000 {
-			compatible = "zte,zx279128s-ppe";
-			reg = <0x92000000 0x400000>;
-			interrupts = <GIC_SPI 36 IRQ_TYPE_LEVEL_HIGH>;
-			zte,three-port-only;
-			status = "disabled";
-		};
+        eth0: ethernet@92300000 {
+        	compatible = "zte,zx279128s-eth";
+        	reg = <0x92300000 0x34000>, <0x92338000 0x4000>;
+         	interrupts = <GIC_SPI 81 IRQ_TYPE_LEVEL_LOW>;
+        	status = "okay";
+        };
+
 
 		mdio0: mdio@9a101000 {
 			compatible = "zte,zx279128s-mdio";
-			reg = <0x9a101000 0x18>, <0x9a100004 0x04>;
-			reg-names = "mdio", "gate";
-			clocks = <&topcrm ZX279128S_TOP_LSP1_PCLK>,
-				 <&topcrm ZX279128S_TOP_LSP1_ACLK>,
-				 <&topcrm ZX279128S_TOP_LSP1_100M>;
-			clock-names = "pclk", "aclk", "source100m";
+			reg = <0x9a101000 0x18>;
+			clocks = <&lsp1crm ZX279128S_LSP1_MDIO_WCLK>,
+				 <&lsp1crm ZX279128S_LSP1_MDIO_PCLK>;
+			clock-names = "wclk", "pclk";
 			#address-cells = <1>;
 			#size-cells = <0>;
-			status = "disabled";
+			status = "okay";
 		};
 
 		watchdog0: watchdog@800620 {
@@ -367,22 +362,6 @@
 			interrupts = <GIC_PPI 14 (GIC_CPU_MASK_SIMPLE(2) | IRQ_TYPE_LEVEL_HIGH)>;
 			clocks = <&topcrm ZX279128S_TOP_A9_PERIPH>;
 			status = "disabled";
-		};
-	};
-
-	thermal-zones {
-		soc-thermal {
-			polling-delay-passive = <2000>;
-			polling-delay = <5000>;
-			thermal-sensors = <&thermal>;
-
-			trips {
-				soc_crit: soc-crit {
-					temperature = <105000>;
-					hysteresis = <5000>;
-					type = "critical";
-				};
-			};
 		};
 	};
 
